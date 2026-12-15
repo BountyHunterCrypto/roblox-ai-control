@@ -168,7 +168,7 @@
   function save() {
     var t = el('token').value.trim(); el('token').value = '';
     if (t) {
-      if (!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(t)) { showError('That does not look like a GitHub token. It should start with github_pat_', true); return; }
+      if (!/^(github_pat_|gh[pou]_)[A-Za-z0-9_]{20,}$/.test(t)) { showError('That does not look like a GitHub token. It should start with github_pat_', true); return; }
       set(K.token, t);
     }
     var n = el('csname').value.trim(); set(K.name, n && n !== DEFAULT_NAME ? n : '');
