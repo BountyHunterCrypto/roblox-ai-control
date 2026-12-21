@@ -39,11 +39,23 @@
   .check input { width:22px; height:22px; }
   .save { background:#238636; font-size:20px; padding:16px; margin-top:14px; }
   .forget { background:#30363d; font-size:16px; padding:12px; }
+  .publish { background:var(--green); } .next { background:var(--blue); }
+  button.publish, button.next { font-size:24px; padding:24px 10px; }
+  .gamehead { font-size:18px; text-align:center; color:var(--muted); margin:26px 0 10px; letter-spacing:1px; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>ROBLOX AI</h1>
+  <div class="status">
+    <div class="state" id="gameState" style="font-size:22px">MY GAME</div>
+    <div class="sub" id="gameSub">Tap PUBLISH to build, test and publish your game to Roblox. Tap NEXT STEPS for your links and exact to-do list.</div>
+  </div>
+  <button class="publish" id="publishBtn">PUBLISH MY GAME TO ROBLOX</button>
+  <button class="next" id="nextBtn">NEXT STEPS - WHAT DO I DO NOW?</button>
+  <a class="btn open" id="nextLink" href="https://github.com/BountyHunterCrypto/roblox-ai-starter/issues/107" target="_blank" rel="noopener noreferrer">OPEN MY NEXT STEPS PAGE</a>
+  <div class="small" id="gameMsg"></div>
+  <div class="gamehead">AI CODESPACE (optional)</div>
   <div class="status">
     <span class="dot" id="dot"></span><span class="state" id="state">Checking...</span>
     <div class="sub" id="sub"></div>
@@ -183,6 +195,70 @@
   el('forgetBtn').onclick = function () { set(K.token, ''); showError('Token removed from this phone. Paste a token in Settings to use the buttons again.', true); };
   el('csname').value = name();
   el('auto').checked = get(K.auto) === '1';
+
+  // ---- MY GAME: one-tap PUBLISH and NEXT STEPS (needs token with Actions: Read and write on roblox-ai-starter) ----
+  var GAME = 'steal_a_dino_egg';
+  var OWNER = 'BountyHunterCrypto';
+  var GAME_REPO = 'roblox-ai-starter';
+  var NEXT_URL = 'https://github.com/' + OWNER + '/' + GAME_REPO + '/issues/107';
+  var gameBusy = false, gameTimer = null;
+  function gameMsg(t, isErr) {
+    el('gameMsg').innerHTML = '';
+    var s = document.createElement('span'); if (isErr) s.className = 'err'; s.textContent = t; el('gameMsg').appendChild(s);
+  }
+  function gameApi(method, path, body) {
+    var token = get(K.token);
+    if (!token) return Promise.reject({ plain: 'No token saved yet. Open Settings below, paste your GitHub token, and tap SAVE.' });
+    var opts = { method: method, cache: 'no-store', headers: { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' } };
+    if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+    return fetch('https://api.github.com' + path, opts).then(function (res) {
+      return res.text().then(function (t) { var b = {}; try { b = t ? JSON.parse(t) : {}; } catch (e) {} return { status: res.status, body: b }; });
+    }, function () { throw { plain: 'Could not reach GitHub. Check your internet and try again.' }; });
+  }
+  function gameExplain(r) {
+    if (r.status === 401) return 'GitHub says your token is wrong or expired. Make a new token and paste it in Settings.';
+    if (r.status === 403 || r.status === 404) return 'Your token needs "Actions: Read and write" for roblox-ai-starter. Open github.com/settings/personal-access-tokens, edit your token, add Actions: Read and write, Save, then tap again.';
+    return 'GitHub error ' + r.status + ((r.body && r.body.message) ? ': ' + r.body.message : '');
+  }
+  function pollRun(workflow, startedAt, tries) {
+    clearTimeout(gameTimer);
+    gameTimer = setTimeout(function () {
+      gameApi('GET', '/repos/' + OWNER + '/' + GAME_REPO + '/actions/workflows/' + workflow + '/runs?per_page=1').then(function (r) {
+        if (r.status !== 200) throw { plain: gameExplain(r) };
+        var run = (r.body.workflow_runs || [])[0];
+        var fresh = run && Date.parse(run.created_at) >= startedAt - 5000;
+        if (fresh && (run.status === 'queued' || run.status === 'in_progress')) {
+          gameMsg(run.status === 'queued' ? 'Waiting for a free runner...' : 'Working... (about 40 seconds)');
+          pollRun(workflow, startedAt, tries + 1); return;
+        }
+        if (fresh && run.status === 'completed') {
+          gameBusy = false; el('publishBtn').disabled = false; el('nextBtn').disabled = false;
+          if (run.conclusion === 'success') {
+            gameMsg('Done! Opening your NEXT STEPS page...');
+            setTimeout(function () { window.location.href = NEXT_URL; }, 900);
+          } else {
+            gameMsg('The GitHub run ended: ' + run.conclusion + '. Open github.com/' + OWNER + '/' + GAME_REPO + '/actions to see why.', true);
+          }
+          return;
+        }
+        if (tries > 40) { gameBusy = false; el('publishBtn').disabled = false; el('nextBtn').disabled = false; gameMsg('Still working. Open github.com/' + OWNER + '/' + GAME_REPO + '/actions to see it.'); return; }
+        pollRun(workflow, startedAt, tries + 1);
+      }).catch(function (e) { gameBusy = false; el('publishBtn').disabled = false; el('nextBtn').disabled = false; gameMsg(e.plain || String(e), true); });
+    }, tries === 0 ? 3500 : 5000);
+  }
+  function startGame(workflow, inputs, label) {
+    if (gameBusy) return;
+    gameBusy = true; el('publishBtn').disabled = true; el('nextBtn').disabled = true;
+    gameMsg(label + '...');
+    var startedAt = Date.now();
+    gameApi('POST', '/repos/' + OWNER + '/' + GAME_REPO + '/actions/workflows/' + workflow + '/dispatches', { ref: 'main', inputs: inputs }).then(function (r) {
+      if (r.status !== 204) throw { plain: gameExplain(r) };
+      gameMsg(label + ' started. Please wait...');
+      pollRun(workflow, startedAt, 0);
+    }).catch(function (e) { gameBusy = false; el('publishBtn').disabled = false; el('nextBtn').disabled = false; gameMsg(e.plain || String(e), true); });
+  }
+  el('publishBtn').onclick = function () { startGame('ship-game.yml', { game: GAME, version: 'latest' }, 'Publishing ' + GAME); };
+  el('nextBtn').onclick = function () { startGame('next-steps.yml', { game: GAME }, 'Building your NEXT STEPS page'); };
   document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
   refresh();
 })();
