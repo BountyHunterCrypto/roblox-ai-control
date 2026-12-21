@@ -68,6 +68,7 @@
   <!-- ===== MY GAME (the only part you need) ===== -->
   <div class="gamecard" id="gameCard">
     <div class="gtitle">MY GAME · <span id="gameName">steal_a_dino_egg</span></div>
+    <div class="gsub" style="margin:8px 0 0"><label for="gamePick" style="margin:0;font-size:12px">Switch game:</label> <select id="gamePick" style="width:auto;max-width:70%;display:inline-block;padding:6px 8px;font-size:13px;margin:0"></select></div>
     <div class="gstate" id="gameState2">MY GAME</div>
     <div class="gsub" id="gameSub2">Tap PLAY to open your game on Roblox. Tap PUBLISH to build, test and upload your newest version.</div>
   </div>
@@ -86,6 +87,7 @@
     <div id="resultCard" class="result" style="display:none"></div>
   </div>
   <div class="small"><a href="#" id="recheck" class="link">Refresh status</a> · <a href="#" id="refreshNext" class="link">Update my NEXT STEPS page</a></div>
+  <div class="small">This page works for any game in the repo (pick it above). The AI itself is general - ask it about anything, not only Roblox: <a class="link" href="https://github.com/BountyHunterCrypto/roblox-ai-starter/issues/84" target="_blank" rel="noopener noreferrer">comment <b>ai:</b> on the Factory status issue</a> or <a class="link" href="https://github.com/BountyHunterCrypto/Ultimate_FREE_AI/tree/main/local_ai" target="_blank" rel="noopener noreferrer">install the free Mega AI on your PC</a>.</div>
 
   <!-- ===== AI CODESPACE (optional) ===== -->
   <div class="gamehead">AI CODESPACE (optional)</div>
@@ -113,14 +115,14 @@
     <div class="small" id="tokinfo"></div>
     <div class="small">MY GAME needs the token to have <b>Actions: Read and write</b> on roblox-ai-starter (github.com/settings/personal-access-tokens). Contents: Read lets it show the exact live version and "what changed" (optional).</div>
   </details>
-  <div class="small" style="margin-top:18px">Phone page v3 · Dec 21</div>
+  <div class="small" style="margin-top:18px">Phone page v4 · Dec 21 · works for any game</div>
 </div>
 <script>
 (function () {
   var DEFAULT_NAME = 'roblox-ai-starter-pgpxp9p6447frxjr';
   var REPO_NAME = 'roblox-ai-starter';
   var AI_PORT = 4097;
-  var K = { token: 'rai_token', name: 'rai_codespace', auto: 'rai_auto', autoOpen: 'rai_autoopen' };
+  var K = { token: 'rai_token', name: 'rai_codespace', auto: 'rai_auto', autoOpen: 'rai_autoopen', game: 'rai_game' };
   var LABELS = { Available:'RUNNING', Shutdown:'STOPPED', ShuttingDown:'STOPPING...', Starting:'STARTING...', Queued:'STARTING...',
                  Provisioning:'STARTING...', Awaiting:'STARTING...', Rebuilding:'REBUILDING...', Unavailable:'UNAVAILABLE', Failed:'FAILED' };
   var COLORS = { Available:'#2ea043', Shutdown:'#8b949e', Failed:'#da3633', Unavailable:'#da3633' };
@@ -223,7 +225,7 @@
     set(K.auto, el('auto').checked ? '1' : '');
     el('state').textContent = 'Checking...'; el('sub').textContent = '';
     var p = el('auto').checked ? autoPick().then(function () {}).catch(function () {}) : Promise.resolve();
-    p.then(function () { el('settings').open = false; refresh(); refreshGame(); });
+    p.then(function () { el('settings').open = false; refresh(); loadGames(); refreshGame(); });
   }
   el('startBtn').onclick = function () { act('start'); };
   el('stopBtn').onclick = function () { act('stop'); };
@@ -233,14 +235,65 @@
   el('auto').checked = get(K.auto) === '1';
 
   // ===== MY GAME: PLAY / TEST / NEXT STEPS / PUBLISH with live progress + result =====
-  var GAME = 'steal_a_dino_egg';
+  // Works for ANY game in Roblox_Games/<game>/: the picker lists the repo folders, and the links come from game.json.
+  var DEFAULT_GAME = 'steal_a_dino_egg';
+  var KNOWN_GAMES = ['steal_a_dino_egg', 'baking_game', 'auto_pet_rescue', 'autotest_game', 'soak_coin_clicker', 'soak_fishing_dock', 'soak_garden_grow', 'soak_pet_bakery', 'soak_snowball_arena'];
+  var GAME = get(K.game) || DEFAULT_GAME;
   var OWNER = 'BountyHunterCrypto';
   var GAME_REPO = 'roblox-ai-starter';
   var REPO_API = '/repos/' + OWNER + '/' + GAME_REPO;
-  var NEXT_URL = 'https://github.com/' + OWNER + '/' + GAME_REPO + '/issues/107';
-  var LIVE_URL = 'https://www.roblox.com/games/75120135731798';
-  var TEST_URL = 'https://www.roblox.com/games/132187881943217';
+  var NEXT_URL = 'https://github.com/' + OWNER + '/' + GAME_REPO + '/actions/workflows/next-steps.yml';
+  var LIVE_URL = '';
+  var TEST_URL = '';
   var gameBusy = false, gameTimer = null, shownRunId = 0, autoOpening = false;
+
+  function robloxUrl(id) { return id ? ('https://www.roblox.com/games/' + id) : ''; }
+  function applyLinks() {
+    el('gameName').textContent = GAME;
+    el('playBtn').href = LIVE_URL || '#';
+    el('playBtn').style.display = LIVE_URL ? '' : 'none';
+    el('testBtn').href = TEST_URL || '#';
+    el('testBtn').style.display = TEST_URL ? '' : 'none';
+    el('nextLink').href = NEXT_URL;
+  }
+  function applyGameJson(gj) {
+    LIVE_URL = gj ? robloxUrl(gj.live_place_id || gj.place_id) : '';
+    TEST_URL = gj ? robloxUrl(gj.test_place_id) : '';
+    applyLinks();
+  }
+  function fillPicker(games) {
+    var sel = el('gamePick');
+    var list = (games && games.length ? games.slice() : KNOWN_GAMES.slice());
+    if (list.indexOf(GAME) < 0) list.unshift(GAME);
+    list.sort();
+    sel.innerHTML = '';
+    list.forEach(function (g) { var o = document.createElement('option'); o.value = g; o.textContent = g; if (g === GAME) o.selected = true; sel.appendChild(o); });
+  }
+  function loadGames() {
+    fillPicker(KNOWN_GAMES);
+    if (!get(K.token)) return;
+    gameApi('GET', REPO_API + '/contents/Roblox_Games').then(function (r) {
+      if (r.status !== 200 || !Array.isArray(r.body)) return;
+      var games = r.body.filter(function (x) { return x.type === 'dir' && x.name && x.name.charAt(0) !== '_'; }).map(function (x) { return x.name; });
+      if (games.length) fillPicker(games);
+    }).catch(function () {});
+  }
+  function findNextUrl() {
+    return gameApi('GET', '/search/issues?q=' + encodeURIComponent('repo:' + OWNER + '/' + GAME_REPO + ' is:issue is:open in:title "NEXT STEPS - ' + GAME + '"')).then(function (r) {
+      var it = r.status === 200 && r.body && r.body.items && r.body.items[0];
+      if (it && it.html_url) return it.html_url;
+      return 'https://github.com/' + OWNER + '/' + GAME_REPO + '/actions/workflows/next-steps.yml';
+    }).catch(function () { return NEXT_URL; });
+  }
+  function setGame(g) {
+    if (!g || g === GAME) return;
+    GAME = g; set(K.game, g);
+    LIVE_URL = ''; TEST_URL = '';
+    shownRunId = 0; autoOpening = false;
+    el('resultCard').style.display = 'none'; setProgress('');
+    applyLinks();
+    refreshGame();
+  }
 
   function setProgress(text, isErr) {
     var p = el('pubProgress'); p.textContent = text || ''; p.className = 'progress' + (isErr ? ' err' : '');
@@ -357,13 +410,16 @@
   }
   function refreshGame() {
     clearTimeout(gameTimer);
+    applyLinks();
     if (!get(K.token)) {
       setGameState('MY GAME', 'Tap PLAY to open your game. To publish or see the live version here, paste your GitHub token in Settings below and tap SAVE.');
       setProgress('');
       return;
     }
-    Promise.all([getLatestRun('ship-game.yml'), fetchGameJson()]).then(function (res) {
+    Promise.all([getLatestRun('ship-game.yml'), fetchGameJson(), findNextUrl()]).then(function (res) {
       var run = res[0], gj = res[1];
+      applyGameJson(gj);
+      if (res[2]) { NEXT_URL = res[2]; applyLinks(); }
       var liveV = gj && gj.live_version ? 'V_' + gj.live_version : '';
       var newestV = gj && gj.latest_version ? 'V_' + gj.latest_version : '';
       var running = run && (run.status === 'queued' || run.status === 'in_progress');
@@ -414,6 +470,7 @@
         shownRunId = run.id;
         if (run.conclusion === 'success') {
           fetchGameJson().then(function (gj) {
+            applyGameJson(gj);
             var v = (gj && gj.live_version ? 'V_' + gj.live_version : '') || versionOf(run);
             var auto = el('autoOpen').checked;
             setGameState('LIVE: ' + (v || 'newest'), '✅ Published ' + ago(run.updated_at || run.created_at) + ' · PRIVATE - only your Roblox account can open it', 'var(--green)');
@@ -458,7 +515,8 @@
         var fresh = run && Date.parse(run.created_at) >= startedAt - 8000;
         if (fresh && run.status === 'completed') {
           gameBusy = false; setProgress('NEXT STEPS updated. Opening it...');
-          window.location.href = NEXT_URL; return;
+          findNextUrl().then(function (u) { NEXT_URL = u; applyLinks(); window.location.href = NEXT_URL; });
+          return;
         }
         if (tries > 45) { gameBusy = false; setProgress('NEXT STEPS is still updating. Tap the NEXT STEPS button in a moment.'); return; }
         pollNext(startedAt, tries + 1);
@@ -479,7 +537,9 @@
   el('refreshNext').onclick = function (ev) { ev.preventDefault(); updateNext(); };
   el('autoOpen').checked = get(K.autoOpen) !== '0';
   el('autoOpen').onchange = function () { set(K.autoOpen, el('autoOpen').checked ? '1' : '0'); };
-  el('playBtn').href = LIVE_URL; el('testBtn').href = TEST_URL; el('nextLink').href = NEXT_URL;
+  el('gamePick').onchange = function () { setGame(el('gamePick').value); };
+  applyLinks();
+  loadGames();
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { refresh(); refreshGame(); } });
   refresh();
   refreshGame();
