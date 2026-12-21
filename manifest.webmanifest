@@ -1,12 +1,15 @@
 {
   "name": "Roblox AI Control",
   "short_name": "Roblox AI",
+  "description": "Control your Roblox game and the free AI from any phone or PC (Windows, macOS, Linux).",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#0d1117",
   "theme_color": "#0d1117",
+  "categories": ["games", "productivity", "utilities"],
   "icons": [
     {
       "src": "icon-192.png",
