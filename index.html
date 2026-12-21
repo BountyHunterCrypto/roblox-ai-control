@@ -377,7 +377,7 @@
       }
       gameBusy = false; el('publishBtn').disabled = false; setProgress('');
       var okRun = run && run.conclusion === 'success';
-      var stateVersion = liveV || versionOf(run);
+      var stateVersion = liveV || versionOf(run) || (okRun ? 'newest' : '');
       var bits = [];
       if (run) bits.push((okRun ? '✅' : '❌') + ' last publish ' + ago(run.updated_at || run.created_at));
       if (liveV && newestV && newestV !== liveV) bits.push('newest in git: ' + newestV);
