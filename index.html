@@ -115,7 +115,7 @@
     <div class="small" id="tokinfo"></div>
     <div class="small">MY GAME needs the token to have <b>Actions: Read and write</b> on roblox-ai-starter (github.com/settings/personal-access-tokens). Contents: Read lets it show the exact live version and "what changed" (optional).</div>
   </details>
-  <div class="small" style="margin-top:18px">Phone page v5 · Dec 21 · works for any game</div>
+  <div class="small" style="margin-top:18px">Phone page v6 · Dec 21 · works for any game</div>
 </div>
 <script>
 (function () {
@@ -242,11 +242,15 @@
   var OWNER = 'BountyHunterCrypto';
   var GAME_REPO = 'roblox-ai-starter';
   var REPO_API = '/repos/' + OWNER + '/' + GAME_REPO;
-  var NEXT_URL = 'https://github.com/' + OWNER + '/' + GAME_REPO + '/actions/workflows/next-steps.yml';
+  var NEXT_URL = 'https://github.com/' + OWNER + '/' + GAME_REPO + '/issues/107';
   var LIVE_URL = '';
   var TEST_URL = '';
+  // Built-in links so PLAY / TEST COPY / NEXT STEPS work even with no token or without Contents: Read.
+  var KNOWN_LINKS = {
+    steal_a_dino_egg: { live: 'https://www.roblox.com/games/75120135731798', test: 'https://www.roblox.com/games/132187881943217', next: 'https://github.com/' + OWNER + '/' + GAME_REPO + '/issues/107' }
+  };
   var gameBusy = false, gameTimer = null, shownRunId = 0, autoOpening = false;
-  var PAGE_VERSION = 5;
+  var PAGE_VERSION = 6;
 
   // Cache busting: version.json holds the newest page number. An older cached page reloads itself once with
   // ?v=<new> (a brand-new URL, so the browser cannot serve the old cached HTML) and then stays on the new page.
@@ -268,8 +272,9 @@
     el('nextLink').href = NEXT_URL;
   }
   function applyGameJson(gj) {
-    LIVE_URL = gj ? robloxUrl(gj.live_place_id || gj.place_id) : '';
-    TEST_URL = gj ? robloxUrl(gj.test_place_id) : '';
+    var known = KNOWN_LINKS[GAME] || {};
+    LIVE_URL = (gj ? robloxUrl(gj.live_place_id || gj.place_id) : '') || known.live || '';
+    TEST_URL = (gj ? robloxUrl(gj.test_place_id) : '') || known.test || '';
     applyLinks();
   }
   function fillPicker(games) {
@@ -299,7 +304,8 @@
   function setGame(g) {
     if (!g || g === GAME) return;
     GAME = g; set(K.game, g);
-    LIVE_URL = ''; TEST_URL = '';
+    var known = KNOWN_LINKS[g] || {};
+    LIVE_URL = known.live || ''; TEST_URL = known.test || '';
     shownRunId = 0; autoOpening = false;
     el('resultCard').style.display = 'none'; setProgress('');
     applyLinks();
@@ -549,7 +555,7 @@
   el('autoOpen').checked = get(K.autoOpen) !== '0';
   el('autoOpen').onchange = function () { set(K.autoOpen, el('autoOpen').checked ? '1' : '0'); };
   el('gamePick').onchange = function () { setGame(el('gamePick').value); };
-  applyLinks();
+  applyGameJson(null);
   loadGames();
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { refresh(); refreshGame(); checkPageVersion(); } });
   checkPageVersion();
