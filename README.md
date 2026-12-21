@@ -1,15 +1,18 @@
 # Roblox AI Control
 
-A one-page phone app for `roblox-ai-starter`:
+One page on your phone for `roblox-ai-starter`:
 
-- **PUBLISH MY GAME TO ROBLOX** - one tap: builds, tests and publishes the game to Roblox, then opens your NEXT STEPS page.
-- **NEXT STEPS - WHAT DO I DO NOW?** - one page with every link and the exact taps you must do in Creator Hub, in order.
-- **OPEN MY NEXT STEPS PAGE** - the pinned GitHub issue that is updated on every run.
-- **START / STOP** - turns the `roblox-ai-starter` Codespace on and off (optional).
+- **▶ PLAY MY GAME** - opens your game on Roblox (the live game).
+- **TEST COPY** / **NEXT STEPS** - the private test copy and the pinned NEXT STEPS page (every link + exact taps).
+- **PUBLISH MY GAME TO ROBLOX** - one tap: builds, tests and publishes the newest version to Roblox. The page shows live progress ("Step 6 of 17: Publish to the LIVE place"), then a big **▶ PLAY NOW** button and, if "Open the game when publish finishes" is ticked, opens the game for you. If a publish is already running (even one started on GitHub), the page shows it too.
+- **Update my NEXT STEPS page** - rebuilds the pinned page from the game's current state and opens it.
+- **AI CODESPACE (optional)** - START / STOP for the Codespace.
 
 - No secrets live in this repo. You paste your own fine-grained GitHub token in **Settings**; it is stored only in your browser's localStorage and sent only to `api.github.com`.
 - Token permissions (repository `roblox-ai-starter` only):
-  - **Actions: Read and write** (needed for PUBLISH and NEXT STEPS)
+  - **Actions: Read and write** (needed for MY GAME: PUBLISH, NEXT STEPS, live status)
+  - **Contents: Read** (optional: shows the exact live version and "What changed")
   - **Codespaces: Read-only** and **Codespaces lifecycle admin: Read and write** (only for the START / STOP buttons)
 - Open the page, tap **Settings**, paste the token, tap **SAVE**, then Chrome's menu > **Add to Home screen**.
-- To add Actions to an existing token: open <https://github.com/settings/personal-access-tokens>, tap your token, add **Actions: Read and write**, Save. The token text stays the same, so you do not need to paste it again.
+- To add permissions to an existing token: open <https://github.com/settings/personal-access-tokens>, tap your token, add them, Save. The token text stays the same, so you do not need to paste it again.
+- If the page looks old, close it and reopen it (or pull to refresh) - the footer says "Phone page v3".
