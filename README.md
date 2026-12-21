@@ -17,4 +17,4 @@ One page on your phone for `roblox-ai-starter`:
   - **Codespaces: Read-only** and **Codespaces lifecycle admin: Read and write** (only for the START / STOP buttons)
 - Open the page, tap **Settings**, paste the token, tap **SAVE**, then Chrome's menu > **Add to Home screen**.
 - To add permissions to an existing token: open <https://github.com/settings/personal-access-tokens>, tap your token, add them, Save. The token text stays the same, so you do not need to paste it again.
-- If the page looks old, close it and reopen it (or pull to refresh) - the footer says "Phone page v3".
+- Cache busting: the footer says "Phone page v5" when you have the newest page. `version.json` holds the newest page number, and an open older page reloads itself once with `?v=<new>` (a fresh URL that skips the browser cache). The direct cache-free link is <https://bountyhuntercrypto.github.io/roblox-ai-control/?v=5>.
