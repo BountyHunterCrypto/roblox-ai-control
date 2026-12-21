@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d1117">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com https://ntfy.sh; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'">
 <meta http-equiv="Cache-Control" content="no-cache">
 <title>Roblox AI</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -59,6 +59,22 @@
   .result a.btn.alt { font-size:17px; padding:14px; background:#30363d; margin-top:10px; }
   .steps { font-size:13px; color:var(--muted); text-align:left; margin-top:10px; white-space:pre-line; line-height:1.4; }
   .link { color:#58a6ff; }
+  /* AI CODESPACE live status */
+  .ai-ready { font-size:16px; font-weight:700; margin-top:10px; min-height:22px; line-height:1.35; }
+  .ai-ready.ok { color:#3fb950; } .ai-ready.warn { color:#d29922; } .ai-ready.bad { color:#ff7b72; }
+  .logbox { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin-top:12px; }
+  .loghead { font-size:12px; letter-spacing:1px; color:var(--muted); margin-bottom:6px; }
+  .log { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; line-height:1.45; text-align:left; max-height:210px; overflow:auto; white-space:pre-wrap; word-break:break-word; }
+  .logline { color:var(--muted); } .logline.ok { color:#3fb950; } .logline.bad { color:#ff7b72; } .logline.warn { color:#d29922; } .logline.info { color:var(--text); }
+  .guide p, .guide li { font-size:14px; line-height:1.5; color:#c9d1d9; }
+  .guide ul, .guide ol { padding-left:20px; margin:6px 0; }
+  .guide .tip { background:#1c2128; border-left:3px solid var(--blue); padding:8px 10px; border-radius:6px; margin:8px 0; font-size:13px; color:#c9d1d9; line-height:1.45; }
+  .checklist { margin-top:10px; }
+  .chk { font-size:14px; line-height:1.4; padding:6px 0; border-bottom:1px solid #21262d; text-align:left; }
+  .chk.ok { color:#3fb950; } .chk.bad { color:#ff7b72; } .chk.warn { color:#d29922; }
+  .chk .fix { color:var(--muted); font-size:13px; display:block; margin-top:2px; }
+  details a { color:#58a6ff; }
+  .ai-actions { display:flex; gap:12px; } .ai-actions button { font-size:22px; padding:22px 8px; }
 </style>
 </head>
 <body>
@@ -94,14 +110,76 @@
   <div class="status">
     <span class="dot" id="dot"></span><span class="state" id="state">Checking...</span>
     <div class="sub" id="sub"></div>
+    <div class="ai-ready" id="aiReady"></div>
   </div>
-  <button class="start" id="startBtn">START / ENABLE</button>
-  <button class="stop" id="stopBtn">STOP / DISABLE</button>
+  <div class="ai-actions">
+    <button class="start" id="startBtn">▶ START THE AI</button>
+    <button class="stop" id="stopBtn">■ STOP (SAVE HOURS)</button>
+  </div>
   <div class="row">
     <a class="btn open off" id="openBtn" target="_blank" rel="noopener noreferrer" href="#">OPEN THE AI</a>
     <a class="btn editor off" id="editorBtn" target="_blank" rel="noopener noreferrer" href="#">OPEN EDITOR</a>
   </div>
-  <div class="small">It turns itself off after 30 minutes of no use, so it won't waste your free hours. Tap STOP when you're done anyway.</div>
+  <div class="small">The Codespace turns itself off after 30 minutes of no use, so it won't waste your free hours. Tap STOP when you're done anyway.</div>
+
+  <div class="logbox">
+    <div class="loghead">WHAT'S HAPPENING <span id="aiElapsed"></span></div>
+    <div class="log" id="aiLog"></div>
+  </div>
+  <div class="small" style="text-align:left;margin-top:8px">Links: <a class="link" href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">edit my GitHub token</a> · <a class="link" href="https://github.com/settings/codespaces" target="_blank" rel="noopener noreferrer">Codespaces secrets (GEMINI_API_KEY)</a> · <a class="link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">get a free Gemini key</a></div>
+
+  <details id="checklist">
+    <summary>SETUP CHECKLIST — tap to check what works</summary>
+    <div id="checkList" class="checklist"></div>
+    <button class="save" id="checkBtn">CHECK MY SETUP NOW</button>
+    <div class="small">Checks your token, its permissions, the Codespace, and whether the AI inside is awake.</div>
+  </details>
+
+  <details id="guide">
+    <summary>HOW TO SET IT UP — token + free API key, step by step</summary>
+    <p><b>1) GitHub token</b> — lets this page publish your game and start / stop the AI.<br>
+    Create one (free): <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">github.com/settings/personal-access-tokens/new</a> (choose <b>Fine-grained token</b>).</p>
+    <ul>
+      <li><b>Token name:</b> anything, e.g. <code>roblox-ai-phone</code>. <b>Expiration:</b> your choice (90 days or longer).</li>
+      <li><b>Resource owner:</b> <code>BountyHunterCrypto</code>. <b>Repository access:</b> <b>Only select repositories</b> → <code>BountyHunterCrypto/roblox-ai-starter</code>.</li>
+      <li><b>Repository permissions</b> (tap each one and pick the level):</li>
+    </ul>
+    <ul>
+      <li><b>Actions: Read and write</b> — PUBLISH MY GAME, NEXT STEPS, live progress. <i>(needed)</i></li>
+      <li><b>Contents: Read-only</b> — exact live version, "What changed", the game list, PLAY / TEST links for every game. <i>(recommended)</i></li>
+      <li><b>Issues: Read-only</b> — NEXT STEPS opens the right issue. <i>(optional)</i></li>
+      <li><b>Codespaces: Read-only</b> — shows RUNNING / STOPPED and the live status box. <i>(needed for the AI box)</i></li>
+      <li><b>Codespaces lifecycle admin: Read and write</b> — the ▶ START THE AI / ■ STOP buttons. <i>(needed for the AI box)</i></li>
+    </ul>
+    <p>(<b>Metadata: Read-only</b> turns on by itself. Leave everything else on "No access".)</p>
+    <ul>
+      <li>Tap <b>Generate token</b> and copy the <code>github_pat_…</code> value (it is shown only once).</li>
+      <li>Come back here → open <b>Settings</b> below → paste it → tap <b>SAVE</b>. It is kept only on this phone.</li>
+    </ul>
+    <div class="tip">Already have a token? Open <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">github.com/settings/personal-access-tokens</a>, tap the token, add the permissions above, tap Save. The token text stays the same — nothing to paste again.<br>
+    A classic token (<code>ghp_…</code>) also works if it has the <b>repo</b>, <b>workflow</b> and <b>codespace</b> scopes.</div>
+
+    <p><b>2) Free AI key inside the Codespace — <code>GEMINI_API_KEY</code></b> (this is a <b>Codespaces secret</b>, NOT an Actions secret).</p>
+    <ul>
+      <li>Get a free key: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey</a> → sign in with a Google account → <b>Create API key</b>. Free tier, <b>no credit card</b> — do not turn on billing. (If you make one key per new Google Cloud project you can add extras as <code>GEMINI_API_KEY_2</code> … <code>GEMINI_API_KEY_10</code>.)</li>
+      <li>Add it: <a href="https://github.com/settings/codespaces" target="_blank" rel="noopener noreferrer">github.com/settings/codespaces</a> → <b>New secret</b> → <b>Name:</b> <code>GEMINI_API_KEY</code> (exactly) → <b>Value:</b> paste the key → <b>Repository access:</b> <code>BountyHunterCrypto/roblox-ai-starter</code> → <b>Add secret</b>.</li>
+      <li>A Codespace only reads secrets when it starts. If the AI box already says RUNNING, tap ■ STOP then ▶ START here (or in OPEN EDITOR run <code>bash scripts/pick-model.sh</code>).</li>
+      <li>The AI picks a free Gemini model that answers right now and switches automatically when one is busy.</li>
+    </ul>
+    <div class="tip">The live status box tells you if the key is missing: the heartbeat from inside the Codespace says "nokey — GEMINI_API_KEY is not set". No heartbeat at all after ~2 minutes of RUNNING? Open <b>OPEN EDITOR</b> → menu ☰ → Terminal → run <code>bash .devcontainer/start-ai.sh</code> and read <code>~/.config/roblox-ai-stack/start-ai.log</code>.</div>
+
+    <p><b>3) Opening the AI (OPEN THE AI)</b></p>
+    <ul>
+      <li>The AI link (<code>https://&lt;codespace&gt;-4097.app.github.dev</code>) is private to your GitHub account: the browser on this phone must be signed in to GitHub as <b>BountyHunterCrypto</b>. If you see a GitHub sign-in page, sign in — it opens the AI by itself.</li>
+      <li>The AI needs about 10–60 seconds after the Codespace says RUNNING. Wait until the box says <b>AI inside: READY ✓</b>, then tap OPEN THE AI.</li>
+    </ul>
+
+    <p><b>4) Free hours (so it stays $0)</b></p>
+    <ul>
+      <li>GitHub Free includes <b>120 core-hours + 15 GB storage</b> per month for Codespaces. This Codespace uses the 2-core machine → about 60 hours a month. Idle for 30 minutes → stops by itself. Tap ■ STOP when you're done.</li>
+      <li>Check usage: <a href="https://github.com/settings/billing" target="_blank" rel="noopener noreferrer">github.com/settings/billing</a> · more info: <a href="https://docs.github.com/en/billing/managing-billing-for-your-products/about-billing-for-github-codespaces" target="_blank" rel="noopener noreferrer">About billing for GitHub Codespaces</a>.</li>
+    </ul>
+  </details>
 
   <details id="settings">
     <summary>Settings</summary>
@@ -113,24 +191,44 @@
     <button class="save" id="saveBtn">SAVE</button>
     <button class="forget" id="forgetBtn">Forget token on this phone</button>
     <div class="small" id="tokinfo"></div>
-    <div class="small">MY GAME needs the token to have <b>Actions: Read and write</b> on roblox-ai-starter (github.com/settings/personal-access-tokens). Contents: Read lets it show the exact live version and "what changed" (optional).</div>
+    <div class="small" style="text-align:left">Make a token at <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">github.com/settings/personal-access-tokens/new</a> (fine-grained, repository <b>roblox-ai-starter</b>). Permissions: <b>Actions: Read and write</b> (PUBLISH / NEXT STEPS), <b>Contents: Read-only</b> (live version, what changed, game list — optional), <b>Issues: Read-only</b> (NEXT STEPS link — optional), <b>Codespaces: Read-only</b> and <b>Codespaces lifecycle admin: Read and write</b> (the AI box START / STOP). Full walkthrough: open <b>HOW TO SET IT UP</b> above. The AI inside the Codespace needs a free key saved at <a href="https://github.com/settings/codespaces" target="_blank" rel="noopener noreferrer">github.com/settings/codespaces</a> as <code>GEMINI_API_KEY</code> (get it at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey</a>).</div>
   </details>
-  <div class="small" style="margin-top:18px">Phone page v6 · Dec 21 · works for any game</div>
+  <div class="small" style="margin-top:18px">Phone page v7 · Dec 21 · live status, setup checklist + guide</div>
 </div>
 <script>
 (function () {
   var DEFAULT_NAME = 'roblox-ai-starter-pgpxp9p6447frxjr';
   var REPO_NAME = 'roblox-ai-starter';
   var AI_PORT = 4097;
+  // Public ntfy.sh topic the Codespace sends a tiny heartbeat to (scripts/ai-heartbeat.sh). No secrets in it:
+  // only ready / starting / nokey + the model id + a timestamp. The page uses it to show "AI inside: READY".
+  var AI_TOPIC = 'roblox-ai-075b882da8486e2b';
   var K = { token: 'rai_token', name: 'rai_codespace', auto: 'rai_auto', autoOpen: 'rai_autoopen', game: 'rai_game' };
   var LABELS = { Available:'RUNNING', Shutdown:'STOPPED', ShuttingDown:'STOPPING...', Starting:'STARTING...', Queued:'STARTING...',
                  Provisioning:'STARTING...', Awaiting:'STARTING...', Rebuilding:'REBUILDING...', Unavailable:'UNAVAILABLE', Failed:'FAILED' };
   var COLORS = { Available:'#2ea043', Shutdown:'#8b949e', Failed:'#da3633', Unavailable:'#da3633' };
   var timer = null, busy = false, target = null, targetUntil = 0;
+  var ai = { state:'', label:'', targetAt:0, lastLog:'', beat:null, beatBusy:false, beatPromise:null, beatKind:'' };
   function el(id) { return document.getElementById(id); }
   function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
   function set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
   function name() { return get(K.name) || DEFAULT_NAME; }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function stamp() { var d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
+
+  // ===== WHAT'S HAPPENING log: every step is written here, newest at the bottom =====
+  var LOGLINES = [];
+  function logLine(text, cls) {
+    LOGLINES.push({ t: stamp(), text: text, cls: cls || '' });
+    if (LOGLINES.length > 16) LOGLINES.shift();
+    var box = el('aiLog'); box.innerHTML = '';
+    for (var i = 0; i < LOGLINES.length; i++) {
+      var d = document.createElement('div');
+      d.className = 'logline' + (LOGLINES[i].cls ? ' ' + LOGLINES[i].cls : '');
+      d.textContent = LOGLINES[i].t + '  ' + LOGLINES[i].text;
+      box.appendChild(d);
+    }
+  }
 
   function api(method, path) {
     var token = get(K.token);
@@ -147,28 +245,49 @@
   }
   function explain(r) {
     var m = (r.body && r.body.message) || '';
-    if (r.status === 401) return 'GitHub says your token is wrong or expired. Make a new token and paste it in Settings.';
-    if (r.status === 403) return 'GitHub says the token is missing a permission. It needs "Codespaces: Read-only" and "Codespaces lifecycle admin: Read and write" for roblox-ai-starter.' + (m ? ' (' + m + ')' : '');
-    if (r.status === 404) return 'Codespace "' + name() + '" was not found. It may have been deleted. In Settings, tick "Find my Codespace automatically" and tap SAVE.';
+    if (r.status === 401) return 'GitHub says your token is wrong or expired. Make a new token (HOW TO SET IT UP above) and paste it in Settings.';
+    if (r.status === 403) return 'Your GitHub token is missing a permission for the AI box. It needs BOTH "Codespaces: Read-only" and "Codespaces lifecycle admin: Read and write" on roblox-ai-starter. Open github.com/settings/personal-access-tokens, tap your token, add both, Save (the token text stays the same).' + (m ? ' (GitHub said: ' + m + ')' : '');
+    if (r.status === 404) return 'Codespace "' + name() + '" was not found, or your token cannot see it. Tick "Find my Codespace automatically" in Settings, or add "Codespaces: Read-only" + "Codespaces lifecycle admin: Read and write" to your token.';
     if (r.status === 402) return 'GitHub says your free Codespaces hours for this month are used up. They come back on the 1st of next month.';
+    if (r.status === 429) return 'GitHub is rate-limiting right now. Wait a minute and tap again.';
     return 'GitHub error ' + r.status + (m ? ': ' + m : '');
   }
   function showError(msg, openSettings) {
+    ai.state = 'Error'; ai.beatKind = ''; ai.label = 'NOT CONNECTED';
     el('state').textContent = 'NOT CONNECTED'; el('dot').style.background = '#da3633';
     el('sub').innerHTML = ''; var s = document.createElement('span'); s.className = 'err'; s.textContent = msg; el('sub').appendChild(s);
+    el('aiReady').textContent = ''; el('aiReady').className = 'ai-ready';
     el('openBtn').className = 'btn open off'; el('editorBtn').className = 'btn editor off';
+    el('openBtn').textContent = 'OPEN THE AI';
     el('startBtn').disabled = false; el('stopBtn').disabled = false;
+    el('aiElapsed').textContent = '';
     if (openSettings) el('settings').open = true;
+    if (ai.lastLog !== 'err:' + msg) { ai.lastLog = 'err:' + msg; logLine(msg, 'bad'); }
+    schedule(20000);
   }
   function show(cs, note) {
+    cs = cs || {};
     var st = cs.state || 'Unknown';
-    if (target && (st === target || Date.now() > targetUntil)) target = null;
+    var prev = ai.state;
+    ai.state = st;
+    var prevLabel = ai.label || '', announced = false;
+    if (target && (st === target || Date.now() > targetUntil)) {
+      if (st === target && ai.targetAt) {
+        var secs = Math.max(0, Math.round((Date.now() - ai.targetAt) / 1000));
+        if (target === 'Available') logLine('Codespace is RUNNING (took ' + secs + 's). Waiting for the AI inside…', 'ok');
+        else logLine('Codespace is STOPPED. Free hours are not counting now.', 'ok');
+        announced = true;
+      }
+      target = null;
+    }
     var label = LABELS[st] || st.toUpperCase();
     if (target) { label = target === 'Available' ? 'STARTING...' : 'STOPPING...'; }
+    ai.label = label;
     el('state').textContent = label;
     el('dot').style.background = target ? '#d29922' : (COLORS[st] || '#d29922');
-    el('sub').textContent = note || (target ? 'Please wait... (checking every 5 seconds)' : st === 'Available' ? 'The AI is on. Tap OPEN THE AI. (If it does not load yet, wait 1 minute.)'
-                                    : st === 'Shutdown' ? 'The AI is off. Tap START to turn it on.' : 'Please wait...');
+    el('sub').textContent = note || (target ? 'Please wait… this page checks every few seconds.'
+      : st === 'Available' ? 'The Codespace is on. Wait for "AI inside: READY" below, then tap OPEN THE AI.'
+      : st === 'Shutdown' ? 'The AI is off. Tap ▶ START THE AI to turn it on.' : 'Please wait… GitHub is starting it.');
     var n = cs.name || name();
     el('openBtn').href = 'https://' + n + '-' + AI_PORT + '.app.github.dev';
     el('editorBtn').href = cs.web_url || ('https://' + n + '.github.dev');
@@ -178,59 +297,212 @@
     el('startBtn').disabled = busy || (on && !target);
     el('stopBtn').disabled = busy || (st === 'Shutdown' && !target);
     el('tokinfo').textContent = 'Codespace: ' + (cs.display_name ? cs.display_name + ' (' + n + ')' : n) + (get(K.token) ? ' | token saved on this phone' : '');
-    schedule(target || (st !== 'Available' && st !== 'Shutdown' && st !== 'Failed') ? 5000 : 30000);
+    if (!announced && prevLabel !== label) {
+      if (!prevLabel || prevLabel === 'NOT CONNECTED') logLine('Codespace is ' + label + (st === 'Available' ? ' — the VM is up.' : st === 'Shutdown' ? ' — free hours are not counting.' : ' — GitHub is working on it.'), st === 'Available' ? 'ok' : 'info');
+      else logLine('Codespace: ' + prevLabel + ' → ' + label, 'info');
+    }
+    if (!on) { ai.beat = null; ai.beatKind = ''; renderBeat(); }
+    else checkBeat();
+    var ms = target ? 5000 : (on ? (ai.beatKind === 'ready' ? 20000 : 4000) : (st === 'Shutdown' || st === 'Failed' ? 30000 : 4000));
+    schedule(ms);
   }
   function schedule(ms) { clearTimeout(timer); timer = setTimeout(refresh, ms); }
   function autoPick() {
     return api('GET', '/user/codespaces?per_page=100').then(function (r) {
       if (r.status !== 200) throw { plain: explain(r) };
       var list = (r.body.codespaces || []).filter(function (c) { return c.repository && c.repository.name === REPO_NAME; });
-      if (!list.length) throw { plain: 'No Codespace found for ' + REPO_NAME + '. Create one on github.com/codespaces first.' };
+      if (!list.length) throw { plain: 'No Codespace found for ' + REPO_NAME + '. Create one (free) at github.com/codespaces, then tick "Find my Codespace automatically" and tap SAVE.' };
       list.sort(function (a, b) { return (b.last_used_at || '').localeCompare(a.last_used_at || ''); });
       set(K.name, list[0].name); el('csname').value = list[0].name;
       return list[0];
     });
   }
+
+  // ===== heartbeat from inside the Codespace (ntfy.sh): is the AI really awake? =====
+  function parseBeat(m) {
+    if (!m || !m.message) return null;
+    var parts = String(m.message).split('|'), out = { kind: parts[0] || '', model: '', cs: '', hint: '', time: m.time || 0 };
+    for (var i = 1; i < parts.length; i++) {
+      var p = parts[i], eq = p.indexOf('=');
+      if (eq > 0) out[p.slice(0, eq)] = p.slice(eq + 1);
+    }
+    return out;
+  }
+  function checkBeat() {
+    if (ai.beatPromise) return ai.beatPromise;
+    ai.beatBusy = true;
+    ai.beatPromise = fetch('https://ntfy.sh/' + AI_TOPIC + '/json?poll=1&since=15m', { cache: 'no-store' }).then(function (r) {
+      return r.ok ? r.text() : '';
+    }).then(function (t) {
+      var best = null;
+      String(t || '').split('\n').forEach(function (line) {
+        if (!line.trim()) return;
+        try {
+          var m = JSON.parse(line);
+          if (m.event && m.event !== 'message') return;
+          if (!m.message) return;
+          var b = parseBeat(m);
+          if (b && b.cs && b.cs !== name()) return;
+          if (!best || (m.time || 0) >= (best.time || 0)) best = b;
+        } catch (e) {}
+      });
+      ai.beat = best;
+      renderBeat();
+      if (ai.state === 'Available') schedule(ai.beatKind === 'ready' ? 20000 : 4000);
+    }).catch(function () {}).then(function () { ai.beatBusy = false; ai.beatPromise = null; });
+    return ai.beatPromise;
+  }
+  function renderBeat() {
+    var box = el('aiReady');
+    if (ai.state !== 'Available') { box.textContent = ''; box.className = 'ai-ready'; ai.beatKind = ''; return; }
+    var b = ai.beat, now = Math.floor(Date.now() / 1000);
+    var age = b ? Math.max(0, now - (b.time || 0)) : 99999;
+    var fresh = b && age <= 150;
+    var kind = fresh ? b.kind : 'waiting';
+    var ago = age < 90 ? (age + 's ago') : (Math.round(age / 60) + ' min ago');
+    if (kind === 'ready') {
+      box.className = 'ai-ready ok';
+      box.textContent = 'AI inside the Codespace: READY ✓' + (b.model ? ' — ' + b.model : '') + ' (heartbeat ' + ago + '). Tap OPEN THE AI.';
+      el('openBtn').textContent = '▶ OPEN THE AI (READY ✓)';
+    } else if (kind === 'nokey') {
+      box.className = 'ai-ready bad';
+      box.textContent = 'AI is NOT ready: GEMINI_API_KEY is missing as a Codespaces secret. Add it at github.com/settings/codespaces (free key: aistudio.google.com/apikey), then tap STOP and START.';
+      el('openBtn').textContent = 'OPEN THE AI';
+    } else if (kind === 'starting') {
+      box.className = 'ai-ready warn';
+      box.textContent = 'AI inside is still starting… (heartbeat ' + ago + '). Wait a few seconds — this page checks every few seconds.';
+      el('openBtn').textContent = 'OPEN THE AI';
+    } else {
+      box.className = 'ai-ready warn';
+      box.textContent = b && !fresh ? 'Codespace is RUNNING but its heartbeat stopped (' + ago + '). Open EDITOR → Terminal → bash .devcontainer/start-ai.sh, or tap STOP then START.'
+        : 'Codespace is RUNNING. Waiting for the AI inside to report ready… (first start after a long stop can take 1–2 minutes).';
+      el('openBtn').textContent = 'OPEN THE AI';
+    }
+    if (ai.beatKind !== kind) {
+      ai.beatKind = kind;
+      if (kind === 'ready') logLine('AI inside the Codespace is READY ✓' + (b.model ? ' (model ' + b.model + ')' : '') + '. Tap OPEN THE AI.', 'ok');
+      else if (kind === 'nokey') logLine('AI inside the Codespace has NO API KEY: add GEMINI_API_KEY at github.com/settings/codespaces, then STOP + START.', 'bad');
+      else if (kind === 'starting') logLine('Heartbeat: the AI server inside is still starting…', 'warn');
+      else if (kind === 'waiting') logLine(b ? 'Heartbeat is stale — the AI inside may not be running. Open EDITOR and run bash .devcontainer/start-ai.sh.' : 'Waiting for the first heartbeat from inside the Codespace…', 'warn');
+    }
+  }
+
   function refresh() {
     if (document.hidden) { schedule(5000); return; }
+    if (target && ai.targetAt) el('aiElapsed').textContent = '· ' + Math.max(0, Math.round((Date.now() - ai.targetAt) / 1000)) + 's';
+    if (!get(K.token)) {
+      showError('No GitHub token saved yet. Open Settings below, paste your GitHub token, and tap SAVE. (How to make one: open HOW TO SET IT UP above.)', true);
+      return;
+    }
     api('GET', '/user/codespaces/' + encodeURIComponent(name())).then(function (r) {
       if (r.status === 200) return show(r.body);
       if (r.status === 404 && get(K.auto) === '1') return autoPick().then(function (cs) { show(cs); });
-      if (r.status === 403 || r.status === 404) return showError('Optional Codespace buttons: your token needs Codespaces permissions for this part. The MY GAME buttons above still work.', false);
+      if (r.status === 403 || r.status === 404) return showError('The AI box needs Codespaces permissions on your token: add "Codespaces: Read-only" AND "Codespaces lifecycle admin: Read and write" at github.com/settings/personal-access-tokens, Save, then tap CHECK MY SETUP NOW. (The MY GAME buttons above still work.)', false);
       showError(explain(r), r.status === 401);
     }).catch(function (e) { showError(e.plain || String(e), !!e.noToken); });
   }
   function act(which) {
-    target = which === 'start' ? 'Available' : 'Shutdown'; targetUntil = Date.now() + 5 * 60 * 1000;
+    if (busy) return;
+    if (!get(K.token)) {
+      showError('No GitHub token saved yet. Open Settings below, paste your GitHub token, and tap SAVE.', true);
+      logLine((which === 'start' ? 'START' : 'STOP') + ' tapped, but there is no GitHub token saved on this phone.', 'bad');
+      return;
+    }
+    target = which === 'start' ? 'Available' : 'Shutdown'; targetUntil = Date.now() + 6 * 60 * 1000;
+    ai.targetAt = Date.now();
     busy = true; el('startBtn').disabled = true; el('stopBtn').disabled = true;
-    el('sub').textContent = which === 'start' ? 'Sending START...' : 'Sending STOP...';
+    el('sub').textContent = which === 'start' ? 'Sending START to GitHub…' : 'Sending STOP to GitHub…';
+    el('aiElapsed').textContent = '· 0s';
+    logLine(which === 'start' ? 'START tapped — sending the request to GitHub…' : 'STOP tapped — sending the request to GitHub…', 'info');
     api('POST', '/user/codespaces/' + encodeURIComponent(name()) + '/' + which).then(function (r) {
       busy = false;
-      if (r.status === 200 || r.status === 202) return show(r.body, which === 'start' ? 'Starting. The AI is ready about 1 minute after this says RUNNING.' : 'Stopping. Free hours stop counting once it says STOPPED.');
+      if (r.status === 200 || r.status === 202) {
+        logLine('GitHub accepted it (HTTP ' + r.status + '). Codespace state: ' + ((r.body && r.body.state) || (which === 'start' ? 'Starting' : 'Stopping')) + '.', 'ok');
+        return show(r.body, which === 'start' ? 'Starting… the AI is ready about 1 minute after this says RUNNING.' : 'Stopping… free hours stop counting once it says STOPPED.');
+      }
       if (r.status === 409 || r.status === 304) {
-        el('sub').textContent = which === 'start' ? 'It is already running (or still changing). Checking...' : 'It is busy changing state. Checking...';
+        logLine('GitHub says the Codespace is already running or still changing state — checking…', 'warn');
+        el('sub').textContent = which === 'start' ? 'It is already running (or still changing). Checking…' : 'It is busy changing state. Checking…';
         return schedule(1500);
       }
-      showError(explain(r), r.status === 401);
-    }).catch(function (e) { busy = false; showError(e.plain || String(e), !!e.noToken); });
-    schedule(5000);
+      showError(explain(r), r.status === 401 || r.status === 403);
+    }).catch(function (e) {
+      busy = false;
+      showError(e.plain || String(e), !!e.noToken);
+    });
   }
+
+  // ===== SETUP CHECKLIST: exactly what works and what to fix =====
+  function chk(cls, text, fix) {
+    var d = document.createElement('div'); d.className = 'chk ' + cls; d.textContent = text;
+    if (fix) { var f = document.createElement('span'); f.className = 'fix'; f.textContent = fix; d.appendChild(f); }
+    return d;
+  }
+  function diagnose() {
+    var box = el('checkList'); box.innerHTML = '';
+    function add(cls, text, fix) { box.appendChild(chk(cls, text, fix)); }
+    if (!get(K.token)) {
+      add('bad', '✗ GitHub token: not saved on this phone.', 'Open Settings, paste your token, tap SAVE. No token yet? Create one at github.com/settings/personal-access-tokens/new (HOW TO SET IT UP above).');
+      add('warn', '… Permissions, Codespace and AI heartbeat: waiting for a token.');
+      return Promise.resolve();
+    }
+    add('ok', '✓ GitHub token: saved on this phone.');
+    var steps = [];
+    steps.push(api('GET', '/user').then(function (r) {
+      if (r.status === 200) add('ok', '✓ Token works — signed in as ' + ((r.body && r.body.login) || 'your GitHub account') + '.');
+      else if (r.status === 401) add('bad', '✗ GitHub rejects the token (wrong or expired).', 'Make a new token and paste it in Settings.');
+      else add('warn', '… Could not check the token (GitHub answered ' + r.status + ').');
+    }, function () { add('bad', '✗ Could not reach GitHub. Check your internet.'); }));
+    steps.push(gameApi('GET', REPO_API + '/actions/workflows/ship-game.yml/runs?per_page=1').then(function (r) {
+      if (r.status === 200) add('ok', '✓ Actions: Read and write — PUBLISH MY GAME and NEXT STEPS work.');
+      else if (r.status === 401 || r.status === 403 || r.status === 404) add('bad', '✗ Actions permission missing — PUBLISH will fail.', 'Edit your token at github.com/settings/personal-access-tokens → add "Actions: Read and write" on roblox-ai-starter → Save.');
+      else add('warn', '… Actions check got HTTP ' + r.status + '.');
+    }, function () {}));
+    steps.push(gameApi('GET', REPO_API + '/contents/Roblox_Games/steal_a_dino_egg/game.json').then(function (r) {
+      if (r.status === 200) add('ok', '✓ Contents: Read — exact live version, "What changed", game list.');
+      else if (r.status === 401 || r.status === 403 || r.status === 404) add('warn', '… Contents: Read-only is missing (optional).', 'Edit your token → add "Contents: Read-only" for roblox-ai-starter → Save.');
+      else add('warn', '… Contents check got HTTP ' + r.status + '.');
+    }, function () {}));
+    steps.push(api('GET', '/user/codespaces/' + encodeURIComponent(name())).then(function (r) {
+      if (r.status === 200) {
+        var st = r.body && r.body.state;
+        add('ok', '✓ Codespaces: Read-only — Codespace "' + name() + '" is ' + (LABELS[st] || st || 'found') + '.');
+        if (st === 'Available') return checkBeat().then(function () {
+          var b = ai.beat, age = b ? Math.max(0, Math.floor(Date.now() / 1000) - (b.time || 0)) : 99999;
+          if (b && age <= 150 && b.kind === 'ready') add('ok', '✓ AI inside the Codespace: READY ✓' + (b.model ? ' — ' + b.model : '') + ' (heartbeat ' + age + 's ago).');
+          else if (b && age <= 150 && b.kind === 'nokey') add('bad', '✗ AI inside the Codespace has no API key.', 'Add GEMINI_API_KEY at github.com/settings/codespaces (free key: aistudio.google.com/apikey) for roblox-ai-starter, then STOP + START here.');
+          else if (b && age <= 150) add('warn', '… AI inside the Codespace is still starting (heartbeat ' + age + 's ago). Wait a few seconds and check again.');
+          else add('warn', '… No heartbeat from inside the Codespace yet.', 'Wait up to 2 minutes after RUNNING. Still nothing? Open OPEN EDITOR → Terminal → bash .devcontainer/start-ai.sh, or tap STOP then START.');
+        });
+      }
+      if (r.status === 401) add('bad', '✗ GitHub rejects the token — make a new one and paste it in Settings.');
+      else if (r.status === 403 || r.status === 404) add('bad', '✗ Codespaces permissions missing — the AI box cannot see or start the Codespace.', 'Edit your token at github.com/settings/personal-access-tokens → add "Codespaces: Read-only" AND "Codespaces lifecycle admin: Read and write" on roblox-ai-starter → Save (same token, nothing to paste).');
+      else add('warn', '… Codespaces check got HTTP ' + r.status + '.');
+    }, function () { add('bad', '✗ Could not reach GitHub for the Codespace check.'); }));
+    return Promise.all(steps).then(function () {
+      if (!ai.beatKind) add('warn', '… AI inside the Codespace: not checked (it is not RUNNING). Tap ▶ START THE AI first.');
+    });
+  }
+
   function save() {
     var t = el('token').value.trim(); el('token').value = '';
     if (t) {
       if (!/^(github_pat_|gh[pou]_)[A-Za-z0-9_]{20,}$/.test(t)) { showError('That does not look like a GitHub token. It should start with github_pat_', true); return; }
       set(K.token, t);
+      logLine('GitHub token saved on this phone.', 'ok');
     }
     var n = el('csname').value.trim(); set(K.name, n && n !== DEFAULT_NAME ? n : '');
     set(K.auto, el('auto').checked ? '1' : '');
     el('state').textContent = 'Checking...'; el('sub').textContent = '';
+    ai.lastLog = ''; ai.state = '';
     var p = el('auto').checked ? autoPick().then(function () {}).catch(function () {}) : Promise.resolve();
-    p.then(function () { el('settings').open = false; refresh(); loadGames(); refreshGame(); });
+    p.then(function () { el('settings').open = false; refresh(); diagnose(); loadGames(); refreshGame(); });
   }
   el('startBtn').onclick = function () { act('start'); };
   el('stopBtn').onclick = function () { act('stop'); };
   el('saveBtn').onclick = save;
-  el('forgetBtn').onclick = function () { set(K.token, ''); showError('Token removed from this phone. Paste a token in Settings to use the buttons again.', true); };
+  el('checkBtn').onclick = function () { logLine('Checking your setup…', 'info'); diagnose(); };
+  el('forgetBtn').onclick = function () { set(K.token, ''); showError('Token removed from this phone. Paste a token in Settings to use the buttons again.', true); logLine('GitHub token forgotten on this phone.', 'warn'); };
   el('csname').value = name();
   el('auto').checked = get(K.auto) === '1';
 
@@ -250,7 +522,7 @@
     steal_a_dino_egg: { live: 'https://www.roblox.com/games/75120135731798', test: 'https://www.roblox.com/games/132187881943217', next: 'https://github.com/' + OWNER + '/' + GAME_REPO + '/issues/107' }
   };
   var gameBusy = false, gameTimer = null, shownRunId = 0, autoOpening = false;
-  var PAGE_VERSION = 6;
+  var PAGE_VERSION = 7;
 
   // Cache busting: version.json holds the newest page number. An older cached page reloads itself once with
   // ?v=<new> (a brand-new URL, so the browser cannot serve the old cached HTML) and then stays on the new page.
@@ -561,6 +833,7 @@
   checkPageVersion();
   refresh();
   refreshGame();
+  diagnose();
 })();
 </script>
 </body>
